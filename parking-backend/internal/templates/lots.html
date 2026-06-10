@@ -1,0 +1,14 @@
+{{range .Lots}}
+<div class="lot-card" data-lot-id="{{.ID}}">
+    <div class="lot-info">
+        <div class="lot-name">{{.Name}}</div>
+        <div class="lot-coords">{{.Lat | printf "%.4f"}}, {{.Lng | printf "%.4f"}}</div>
+    </div>
+    <div class="lot-actions">
+        <button class="btn btn-select" hx-get="/admin/lots/{{.ID}}/spots" hx-target="#spots-section" hx-swap="innerHTML">📋 Spots</button>
+        <button class="btn btn-close" hx-post="/admin/lots/{{.ID}}/close" hx-target="#lots-grid" hx-swap="innerHTML" hx-confirm="Disable this lot and close all its spots?">🔒</button>
+        <button class="btn btn-open" hx-post="/admin/lots/{{.ID}}/open" hx-target="#lots-grid" hx-swap="innerHTML">🔓</button>
+        <button class="btn btn-delete" hx-post="/admin/lots/{{.ID}}/delete" hx-target="#lots-grid" hx-swap="innerHTML" hx-confirm="Delete this lot and all its spots?">🗑️</button>
+    </div>
+</div>
+{{end}}

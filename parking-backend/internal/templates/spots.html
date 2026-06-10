@@ -1,0 +1,33 @@
+<div class="spots-container" hx-get="/admin/lots/{{.LotID}}/spots" hx-trigger="every 2s">
+<div class="spots-header">
+    <h2>🅿️ {{.LotName}}</h2>
+    <form class="add-spot-form" hx-post="/admin/spots/add" hx-target="#spots-section" hx-swap="innerHTML">
+        <input type="hidden" name="lot_id" value="{{.LotID}}">
+        <input type="text" name="label" placeholder="e.g. P6" required>
+        <button type="submit" class="btn btn-add">+ Add Spot</button>
+    </form>
+</div>
+
+<div class="spot-grid">
+{{range .Spots}}
+<div class="spot-card {{.State}}">
+    <div class="spot-label">{{.Label}}</div>
+    <div class="badge {{.State}}">{{.State}}</div>
+    <div class="actions">
+        {{if or (eq .State "available") (eq .State "reserved")}}
+        <button class="btn btn-park" hx-post="/admin/simulate/{{.ID}}?dark=true" hx-target="#spots-section" hx-swap="innerHTML">🚗 Park</button>
+        <button class="btn btn-close" hx-post="/admin/spots/{{.ID}}/close" hx-target="#spots-section" hx-swap="innerHTML">🔒 Close</button>
+        {{end}}
+        {{if eq .State "parked"}}
+        <button class="btn btn-leave" hx-post="/admin/simulate/{{.ID}}?dark=false" hx-target="#spots-section" hx-swap="innerHTML">🚙 Leave</button>
+        <button class="btn btn-close" hx-post="/admin/spots/{{.ID}}/close" hx-target="#spots-section" hx-swap="innerHTML">🔒 Close</button>
+        {{end}}
+        {{if eq .State "closed"}}
+        <button class="btn btn-open" hx-post="/admin/spots/{{.ID}}/open" hx-target="#spots-section" hx-swap="innerHTML">🔓 Open</button>
+        {{end}}
+        <button class="btn btn-delete" hx-post="/admin/spots/{{.ID}}/delete" hx-target="#spots-section" hx-swap="innerHTML" hx-confirm="Delete this spot?">🗑️</button>
+    </div>
+</div>
+{{end}}
+</div>
+</div>

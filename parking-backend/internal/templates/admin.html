@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Admin</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #1a1c1e;
+            padding: 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 { font-size: 26px; margin-bottom: 4px; }
+        .subtitle { color: #666; margin-bottom: 24px; font-size: 14px; }
+        .section-title { font-size: 20px; font-weight: 700; margin: 28px 0 12px; padding-bottom: 8px; border-bottom: 2px solid #e0e0e0; }
+
+        /* Lots grid */
+        .lots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .lot-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .lot-name { font-weight: 700; font-size: 15px; }
+        .lot-coords { font-size: 12px; color: #999; margin-top: 2px; }
+        .lot-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+        /* Add lot form with map */
+        .add-lot-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 8px;
+            align-items: start;
+        }
+        .add-lot-form {
+            background: #fff;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            flex: 1;
+            min-width: 300px;
+        }
+        .add-lot-form .form-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        .add-lot-form .form-group { display: flex; flex-direction: column; gap: 3px; }
+        .add-lot-form .form-group label { font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase; }
+        .add-lot-form input, .add-lot-form select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        .add-lot-form input:focus, .add-lot-form select:focus { outline: none; border-color: #1565c0; }
+        .add-lot-form input[type="text"] { flex: 1; min-width: 120px; }
+        .add-lot-form input[type="number"] { width: 100px; }
+        .search-box { display: flex; gap: 6px; }
+        .search-box input { flex: 1; }
+        .search-results {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            margin-top: 6px;
+        }
+        .search-results.show { display: block; }
+        .search-result-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 14px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .search-result-item:hover { background: #e3f2fd; }
+        .search-result-item:last-child { border-bottom: none; }
+        #map {
+            height: 300px;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            flex: 1;
+            min-width: 300px;
+        }
+
+        /* Spot grid */
+        .spot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .spot-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            border: 2px solid transparent;
+        }
+        .spot-card.available { border-color: #4caf50; }
+        .spot-card.reserved { border-color: #ff9800; }
+        .spot-card.parked { border-color: #f44336; }
+        .spot-card.closed { border-color: #9e9e9e; opacity: 0.7; background: #f5f5f5; }
+        .spot-label { font-size: 18px; font-weight: 700; }
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 12px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+        .badge.available { background: #e8f5e9; color: #2e7d32; }
+        .badge.reserved { background: #fff3e0; color: #e65100; }
+        .badge.parked { background: #ffebee; color: #c62828; }
+        .badge.closed { background: #eeeeee; color: #616161; }
+        .actions { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; justify-content: center; }
+        .btn {
+            border: none;
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-park { background: #e3f2fd; color: #1565c0; }
+        .btn-park:hover { background: #bbdefb; }
+        .btn-leave { background: #fff3e0; color: #e65100; }
+        .btn-leave:hover { background: #ffe0b2; }
+        .btn-close { background: #f5f5f5; color: #757575; }
+        .btn-close:hover { background: #e0e0e0; }
+        .btn-open { background: #e8f5e9; color: #2e7d32; }
+        .btn-open:hover { background: #c8e6c9; }
+        .btn-add { background: #1565c0; color: #fff; padding: 8px 16px; font-size: 13px; }
+        .btn-add:hover { background: #0d47a1; }
+        .btn-select { background: #e3f2fd; color: #1565c0; }
+        .btn-select:hover { background: #bbdefb; }
+        .btn-delete { background: #f5f5f5; color: #c62828; font-size: 16px; padding: 6px 10px; }
+        .btn-delete:hover { background: #ffebee; }
+        .btn-search { background: #1565c0; color: #fff; }
+        .btn-search:hover { background: #0d47a1; }
+
+        /* Spots section */
+        .spots-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .spots-header h2 { font-size: 20px; }
+        .add-spot-form { display: flex; gap: 8px; align-items: center; }
+        .add-spot-form input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            width: 100px;
+        }
+        .add-spot-form input:focus { outline: none; border-color: #1565c0; }
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        /* Event log */
+        .event-log { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); max-height: 300px; overflow-y: auto; }
+        .event { padding: 6px 8px; border-bottom: 1px solid #eee; font-size: 13px; display: flex; justify-content: space-between; }
+        .event:last-child { border-bottom: none; }
+        .event-time { color: #999; font-size: 12px; }
+        .event-label { font-weight: 600; }
+    </style>
+</head>
+<body>
+    <h1>🅿️ Parking Admin</h1>
+    <p class="subtitle">Manage parking lots, simulate sensors, monitor events</p>
+
+    <!-- ===== LOTS SECTION ===== -->
+    <div class="section-title">📍 Parking Lots</div>
+    <div id="lots-grid" class="lots-grid" hx-get="/admin/lots" hx-trigger="load, every 5s">
+        <div style="grid-column:1/-1; text-align:center; color:#999; padding:20px;">Loading lots...</div>
+    </div>
+
+    <div class="add-lot-row">
+        <div class="add-lot-form">
+            <form hx-post="/admin/lots/add" hx-target="#lots-grid" hx-swap="innerHTML">
+                <div class="form-row">
+                    <div class="form-group" style="flex:1;">
+                        <label>Name</label>
+                        <input type="text" name="name" placeholder="e.g. Gare Casa Voyageurs" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Lat</label>
+                        <input type="number" name="lat" id="lat" step="any" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Lng</label>
+                        <input type="number" name="lng" id="lng" step="any" required>
+                    </div>
+                    <button type="submit" class="btn btn-add" style="margin-top:19px;">+ Add Lot</button>
+                </div>
+            </form>
+            <div class="form-row" style="margin-top:8px;">
+                <div class="search-box" style="flex:1;">
+                    <input type="text" id="search-input" placeholder="Search for a place..." style="flex:1;">
+                    <button class="btn btn-search" onclick="searchPlace()">🔍 Search</button>
+                </div>
+            </div>
+            <div id="search-results" class="search-results"></div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <!-- ===== SPOTS SECTION ===== -->
+    <div class="section-title">🅿️ Spots</div>
+    <div id="spots-section">
+        <div style="text-align:center; color:#999; padding:40px;">Click "Spots" on a lot above to manage its spots</div>
+    </div>
+
+    <!-- ===== EVENTS SECTION ===== -->
+    <div class="section-title">📋 Event Log</div>
+    <div id="event-log" class="event-log" hx-get="/admin/events" hx-trigger="every 3s">
+        <div style="color: #999;">Waiting for events...</div>
+    </div>
+
+<script>
+var map = L.map('map').setView([33.5454, -7.6566], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+var marker = L.marker([33.5454, -7.6566], { draggable: true }).addTo(map);
+
+function updateCoords(lat, lng) {
+    document.getElementById('lat').value = lat.toFixed(6);
+    document.getElementById('lng').value = lng.toFixed(6);
+}
+
+marker.on('dragend', function() {
+    var pos = marker.getLatLng();
+    updateCoords(pos.lat, pos.lng);
+});
+
+map.on('click', function(e) {
+    marker.setLatLng(e.latlng);
+    updateCoords(e.latlng.lat, e.latlng.lng);
+});
+
+updateCoords(33.5454, -7.6566);
+
+function searchPlace() {
+    var q = document.getElementById('search-input').value;
+    if (!q) return;
+    fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q) + '&format=json&limit=5&countrycodes=ma')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            var div = document.getElementById('search-results');
+            div.innerHTML = '';
+            if (data.length === 0) {
+                div.innerHTML = '<div class="search-result-item">No results</div>';
+            } else {
+                data.forEach(function(item) {
+                    var el = document.createElement('div');
+                    el.className = 'search-result-item';
+                    el.textContent = item.display_name;
+                    el.onclick = function() {
+                        var lat = parseFloat(item.lat);
+                        var lng = parseFloat(item.lon);
+                        marker.setLatLng([lat, lng]);
+                        map.setView([lat, lng], 16);
+                        updateCoords(lat, lng);
+                        div.innerHTML = '';
+                        div.classList.remove('show');
+                        document.getElementById('search-input').value = item.display_name.split(',')[0];
+                    };
+                    div.appendChild(el);
+                });
+            }
+            div.classList.add('show');
+        });
+}
+
+document.getElementById('search-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { searchPlace(); e.preventDefault(); }
+});
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.search-box') && !e.target.closest('.search-results')) {
+        document.getElementById('search-results').classList.remove('show');
+    }
+});
+
+var ws = new WebSocket('ws://' + location.host + '/ws');
+ws.onmessage = function(e) {
+    var msg = JSON.parse(e.data);
+    if (msg.type === 'spot_update') {
+        htmx.trigger('#lots-grid', 'load');
+        var spotsSection = document.getElementById('spots-section');
+        if (spotsSection && spotsSection.querySelector('.spot-grid')) {
+            htmx.trigger(spotsSection.querySelector('[hx-get]'), 'load');
+        }
+    }
+};
+ws.onclose = function() {
+    setTimeout(function() {
+        ws = new WebSocket('ws://' + location.host + '/ws');
+    }, 3000);
+};
+</script>
+</body>
+</html>

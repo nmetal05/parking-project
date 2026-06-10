@@ -1,0 +1,22 @@
+# Backend binaries
+parking-backend/parking-backend.exe
+parking-backend/parking-backend
+parking-backend/*.db
+parking-backend/.env
+
+# Android build
+parking-app/.gradle/
+parking-app/build/
+parking-app/app/build/
+parking-app/local.properties
+parking-app/.idea/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

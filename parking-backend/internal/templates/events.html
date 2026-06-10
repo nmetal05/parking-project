@@ -1,0 +1,10 @@
+{{if .Events}}
+{{range .Events}}
+<div class="event">
+    <span><span class="event-label">{{.Label}}</span> → <span class="event-state">{{.State}}</span> (light: {{.LightValue}})</span>
+    <span class="event-time">{{.CreatedAt}}</span>
+</div>
+{{end}}
+{{else}}
+<div style="color: #999;">No events yet</div>
+{{end}}
